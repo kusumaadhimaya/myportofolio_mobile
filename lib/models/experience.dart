@@ -2,8 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'experience.g.dart';
 
-String? _dateToJson(DateTime? date) =>
-    date?.toIso8601String().split('T').first;
+String? _dateToJson(DateTime? date) => date?.toIso8601String().split('T').first;
 
 /// Portfolio experience synchronized with the Django REST Framework API.
 @JsonSerializable(fieldRename: FieldRename.snake)
