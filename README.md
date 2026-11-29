@@ -5,15 +5,71 @@
 **NPM:** 2506656936<br>
 **Class:** PBP D
 
+[![CI](https://github.com/kusumaadhimaya/myportofolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/kusumaadhimaya/myportofolio_mobile/actions/workflows/main.yaml)
+
 </div>
 
 ---
 
 ## Table of Contents
 
+- [Setup](#setup)
 - [Tugas 7](#tugas-7)
 - [Tugas 8](#tugas-8)
+- [Tugas 9](#tugas-9)
 - [AI Disclosure](#ai-disclosure)
+  - [AI Disclosure Tugas 7](#tugas-7-ai-disclosure)
+  - [AI Disclosure Tugas 8](#tugas-8-ai-disclosure)
+  - [AI Disclosure Tugas 9](#tugas-9-ai-disclosure)
+
+---
+
+## Setup
+
+1. Clone repositori Flutter dan [Django backend](https://github.com/kusumaadhimaya/myportofolio):
+
+   ```bash
+   git clone https://github.com/kusumaadhimaya/myportofolio_mobile.git
+   git clone https://github.com/kusumaadhimaya/myportofolio.git
+   ```
+
+2. Di terminal pertama, jalankan backend Django:
+
+   ```bash
+   cd myportofolio
+   python manage.py runserver
+   ```
+
+3. Di terminal kedua, masuk ke repositori Flutter, pasang dependensi, dan buat kode JSON:
+
+   ```bash
+   cd myportofolio_mobile
+   flutter pub get
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+
+4. Dari terminal kedua, jalankan aplikasi terhadap backend lokal. Untuk Android emulator, alamat default API adalah `http://10.0.2.2:8000`:
+
+   ```bash
+   flutter run
+   ```
+
+   Untuk Chrome, gunakan `localhost`:
+
+   ```bash
+   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+   ```
+
+5. Untuk backend yang sudah di-deploy, gunakan base URL API berikut saat menjalankan aplikasi atau membuat APK:
+
+   - Repositori backend: [myportofolio](https://github.com/kusumaadhimaya/myportofolio)
+   - Base URL API: `https://kusuma-putra-myportofolio.pws.cs.ui.ac.id`
+   - API Experience: [https://kusuma-putra-myportofolio.pws.cs.ui.ac.id/api/v1/experiences/](https://kusuma-putra-myportofolio.pws.cs.ui.ac.id/api/v1/experiences/)
+
+   ```bash
+   flutter run --dart-define=API_BASE_URL=https://kusuma-putra-myportofolio.pws.cs.ui.ac.id
+   flutter build apk --release --dart-define=API_BASE_URL=https://kusuma-putra-myportofolio.pws.cs.ui.ac.id
+   ```
 
 ---
 
@@ -62,10 +118,27 @@
 
 ---
 
+## Tugas 9
+
+### Assignment 9
+
+1. `@JsonSerializable(fieldRename: FieldRename.snake)` mengubah nama field Dart seperti `startedAt` menjadi `started_at`, sesuai format yang dipakai serializer Django. `@JsonKey(includeToJson: false)` mencegah ID buatan server ikut terkirim saat membuat data. Dengan model ini, saya mengurangi risiko salah nama kunci atau mengirim ID yang seharusnya dibuat oleh server.
+
+2. Jika `Future` dibuat di dalam `build()`, setiap rebuild dapat mengirim GET baru. Dengan menginisialisasinya di `initState()`, permintaan awal hanya dibuat sekali. `ApiException` juga menyimpan status HTTP, sehingga aplikasi dapat membedakan respons gagal dari daftar yang memang kosong dan menampilkan pesan atau tombol Retry yang sesuai.
+
+3. `SessionAuthentication` menggunakan sesi dan cookie browser, serta biasanya memerlukan CSRF untuk request yang mengubah data. `TokenAuthentication` menggunakan token pada header `Authorization`, sehingga cocok untuk aplikasi mobile. Keduanya tetap aktif agar halaman web memakai sesi dan aplikasi Flutter dapat memakai token.
+
+4. Job `build` dari `very_good_workflows` memeriksa format kode, menjalankan static analysis, serta menjalankan pengujian dan pemeriksaan coverage. Job `build_apk` berjalan setelah `build` berhasil, membuat APK release, lalu mengunggahnya sebagai artefak `app-release-apk`. File `*.g.dart` diabaikan di Git karena dihasilkan dari model; CI menjalankan `build_runner` untuk membuatnya sebelum analisis dan build.
+
+**AI Disclosure:** [Lihat bagian AI Disclosure](#ai-disclosure)
+
+---
+
 ## AI Disclosure
 
 - [AI Disclosure Tugas 7](#tugas-7-ai-disclosure)
 - [AI Disclosure Tugas 8](#tugas-8-ai-disclosure)
+- [AI Disclosure Tugas 9](#tugas-9-ai-disclosure)
 
 ### Tugas 7 AI Disclosure
 
@@ -82,3 +155,11 @@ While working on Tugas 8, I used ChatGPT 6 Luna to support me in understanding t
 #### Prompting Strategy
 
 I shared the assignment PDF, relevant Flutter files, and the Django `Experience` model with the AI to help me plan the form and check that its fields matched the model. When I needed help, I asked follow-up questions and used `flutter test` and `flutter analyze` to check the changes.
+
+### Tugas 9 AI Disclosure
+
+While working on Tugas 9, I used ChatGPT 6 Luna to understand the assignment requirements and guide me through implementing the Experience API integration in the Flutter app. I always review its suggestions before trusting them.
+
+#### Prompting Strategy
+
+I shared the assignment PDF, relevant Flutter files, and the Django Experience model and serializer with the AI. I asked it to guide me through implementing the model, API client, list and detail screens, and authenticated form submission. I also asked it to analyze my work for errors, missing requirements, or changes outside the assignment scope. When errors came up, I asked it to help me find and fix them. I used `dart analyze` and GitHub Actions to check the changes.

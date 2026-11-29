@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -20,6 +21,8 @@ class ItemCard extends StatelessWidget {
       child: InkWell(
         onTap: () async {
           if (item.name == 'Add Experience') {
+            final allowed = await ensureLoggedIn(context);
+            if (!allowed || !context.mounted) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             Navigator.push(
               context,
@@ -36,6 +39,14 @@ class ItemCard extends StatelessWidget {
               MaterialPageRoute(
                 builder: (context) => const ProjectListScreen(),
               ),
+            );
+            return;
+          }
+
+          if (item.name == 'View Experiences') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ExperienceListScreen()),
             );
             return;
           }

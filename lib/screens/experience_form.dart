@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -15,19 +21,20 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
 
   String _title = '';
   String _description = '';
-  String _category = 'Full-Time';
+  String _category = 'full-time';
   String _thumbnail = '';
   DateTime? _startedAt;
   DateTime? _endedAt;
+  bool _isSubmitting = false;
 
-  final List<String> _categories = [
-    'Internship',
-    'Research',
-    'Volunteer',
-    'Part-Time',
-    'Full-Time',
-    'Freelance',
-  ];
+  final Map<String, String> _categories = {
+    'internship': 'Internship',
+    'research': 'Research',
+    'volunteer': 'Volunteer',
+    'part-time': 'Part-Time',
+    'full-time': 'Full-Time',
+    'freelance': 'Freelance',
+  };
 
   String _formatDate(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
@@ -68,34 +75,107 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     );
   }
 
-  void _showSummary() {
-    showDialog<void>(
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final authState = context.read<AuthState>();
+    final apiClient = context.read<ApiClient>();
+    setState(() => _isSubmitting = true);
+
+    try {
+      final authorized = await ensureLoggedIn(context);
+      if (!authorized || !mounted) return;
+
+      var token = authState.token;
+      if (token == null) return;
+
+      final experience = Experience(
+        title: _title.trim(),
+        description: _description.trim(),
+        category: _category,
+        thumbnail: _thumbnail.trim(),
+        startedAt: _startedAt!,
+        endedAt: _endedAt,
+      );
+
+      Experience createdExperience;
+      try {
+        createdExperience = await apiClient.createExperience(
+          experience,
+          token: token,
+        );
+      } on ApiException catch (error) {
+        if (error.statusCode != 401) rethrow;
+
+        try {
+          await authState.logout();
+        } catch (_) {
+          // Clear the local session even if the server cannot revoke the token.
+        }
+        if (!mounted) return;
+
+        final loggedInAgain = await ensureLoggedIn(context);
+        if (!loggedInAgain || !mounted) return;
+
+        token = authState.token;
+        if (token == null) return;
+        createdExperience = await apiClient.createExperience(
+          experience,
+          token: token,
+        );
+      }
+
+      if (!mounted) return;
+      await _showSuccessDialog(createdExperience);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        try {
+          await authState.logout();
+        } catch (_) {
+          // AuthState clears the local token in its finally block.
+        }
+        if (!mounted) return;
+        await ensureLoggedIn(context);
+        return;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not add experience (status ${error.statusCode}).',
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _showSuccessDialog(Experience experience) {
+    return showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Experience berhasil ditambahkan!'),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Judul: $_title'),
-                Text('Deskripsi: $_description'),
-                Text('Kategori: $_category'),
-                Text('Mulai: ${_formatDate(_startedAt!)}'),
-                Text(
-                  'Selesai: ${_endedAt == null ? 'Ongoing' : _formatDate(_endedAt!)}',
-                ),
-                Text(
-                  'Thumbnail: ${_thumbnail.isEmpty ? 'Tidak ada' : _thumbnail}',
-                ),
-              ],
-            ),
-          ),
+          title: const Text('Experience added successfully!'),
+          content: Text('${experience.title} was created (201 Created).'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'),
+              child: const Text('Stay here'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ExperienceListScreen(),
+                  ),
+                );
+              },
+              child: const Text('View Experiences'),
             ),
           ],
         );
@@ -156,11 +236,11 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
               DropdownButtonFormField<String>(
                 decoration: _decoration('Category'),
                 initialValue: _category,
-                items: _categories
+                items: _categories.entries
                     .map(
-                      (category) => DropdownMenuItem(
-                        value: category,
-                        child: Text(category),
+                      (entry) => DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
                       ),
                     )
                     .toList(),
@@ -217,12 +297,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: () {
-                  if (_formKey.currentState?.validate() ?? false) {
-                    _showSummary();
-                  }
-                },
-                child: const Text('Save'),
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
               ),
             ],
           ),
