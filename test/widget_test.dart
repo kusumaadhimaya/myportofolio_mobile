@@ -1,6 +1,13 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:myportofolio_mobile/main.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
+import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:provider/provider.dart';
 
 void useMobileViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
@@ -8,6 +15,41 @@ void useMobileViewport(WidgetTester tester) {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetViewInsets);
+}
+
+Future<void> pumpPortfolioApp(WidgetTester tester, {String? token}) async {
+  final apiClient = ApiClient(
+    client: MockClient((request) async {
+      if (request.method == 'POST' &&
+          request.url.path == '/api/v1/experiences/') {
+        final experience = jsonDecode(request.body) as Map<String, dynamic>;
+        return Response(
+          jsonEncode({
+            'id': '1',
+            ...experience,
+            'is_ongoing': false,
+            'star_count': 0,
+            'is_starred': false,
+          }),
+          201,
+        );
+      }
+      return Response('[]', 200);
+    }),
+  );
+  addTearDown(apiClient.dispose);
+
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: apiClient),
+        ChangeNotifierProvider<AuthState>(
+          create: (_) => AuthState(apiClient, initialToken: token),
+        ),
+      ],
+      child: MaterialApp(home: MyHomePage()),
+    ),
+  );
 }
 
 Future<void> openExperienceFromHome(WidgetTester tester) async {
@@ -22,7 +64,7 @@ void main() {
     'homepage action opens the Experience form and Back returns home',
     (tester) async {
       useMobileViewport(tester);
-      await tester.pumpWidget(const MyApp());
+      await pumpPortfolioApp(tester, token: 'test-token');
 
       await openExperienceFromHome(tester);
       expect(find.text('Start date'), findsOneWidget);
@@ -37,7 +79,7 @@ void main() {
     tester,
   ) async {
     useMobileViewport(tester);
-    await tester.pumpWidget(const MyApp());
+    await pumpPortfolioApp(tester, token: 'test-token');
 
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
@@ -56,7 +98,7 @@ void main() {
     tester,
   ) async {
     useMobileViewport(tester);
-    await tester.pumpWidget(const MyApp());
+    await pumpPortfolioApp(tester, token: 'test-token');
     await openExperienceFromHome(tester);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
@@ -73,11 +115,11 @@ void main() {
     expect(find.text('Experience berhasil ditambahkan!'), findsNothing);
   });
 
-  testWidgets('valid Experience form shows every value in a summary dialog', (
+  testWidgets('valid Experience form shows the successful response', (
     tester,
   ) async {
     useMobileViewport(tester);
-    await tester.pumpWidget(const MyApp());
+    await pumpPortfolioApp(tester, token: 'test-token');
     await openExperienceFromHome(tester);
 
     await tester.enterText(
@@ -104,14 +146,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Experience berhasil ditambahkan!'), findsOneWidget);
-    expect(find.text('Judul: Teaching Assistant'), findsOneWidget);
+    expect(find.text('Experience added successfully!'), findsOneWidget);
     expect(
-      find.text('Deskripsi: Supported students in the PBP course.'),
+      find.text('Teaching Assistant was created (201 Created).'),
       findsOneWidget,
     );
-    expect(find.text('Kategori: Full-Time'), findsOneWidget);
-    expect(find.text('Selesai: Ongoing'), findsOneWidget);
-    expect(find.text('Thumbnail: Tidak ada'), findsOneWidget);
   });
 }
