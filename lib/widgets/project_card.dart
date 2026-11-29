@@ -21,6 +21,8 @@ class ItemCard extends StatelessWidget {
       child: InkWell(
         onTap: () async {
           if (item.name == 'Add Experience') {
+            final allowed = await ensureLoggedIn(context);
+            if (!allowed || !context.mounted) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             Navigator.push(
               context,
