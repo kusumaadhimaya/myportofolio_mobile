@@ -112,7 +112,7 @@ void main() {
     expect(find.text('Title cannot be empty.'), findsOneWidget);
     expect(find.text('Description cannot be empty.'), findsOneWidget);
     expect(find.text('Choose a start date.'), findsOneWidget);
-    expect(find.text('Experience berhasil ditambahkan!'), findsNothing);
+    expect(find.text('Experience added successfully!'), findsNothing);
   });
 
   testWidgets('valid Experience form shows the successful response', (
@@ -144,7 +144,10 @@ void main() {
 
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    // The form keeps its loading spinner active while the success dialog is
+    // open, so pump a bounded interval instead of waiting for all animations.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Experience added successfully!'), findsOneWidget);
     expect(
